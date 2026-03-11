@@ -9,11 +9,13 @@ import { StartSessionModal } from "./components/StartSessionModal";
 import { SettingsModal } from "./components/SettingsModal";
 import { PromptInput, usePromptActions } from "./components/PromptInput";
 import { MessageCard } from "./components/EventCard";
+import { WhatsAppBot } from "./components/WhatsAppBot";
 import MDContent from "./render/markdown";
 
 const SCROLL_THRESHOLD = 50;
 
 function App() {
+  const [view, setView] = useState<"agent" | "whatsapp">("agent");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const topSentinelRef = useRef<HTMLDivElement>(null);
@@ -225,12 +227,29 @@ function App() {
     resetToLatest();
   }, [resetToLatest]);
 
+  if (view === "whatsapp") {
+    return (
+      <div className="flex h-screen bg-surface">
+        <Sidebar
+          connected={connected}
+          onNewSession={handleNewSession}
+          onDeleteSession={handleDeleteSession}
+          activeView={view}
+          onViewChange={setView}
+        />
+        <WhatsAppBot />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-screen bg-surface">
       <Sidebar
         connected={connected}
         onNewSession={handleNewSession}
         onDeleteSession={handleDeleteSession}
+        activeView={view}
+        onViewChange={setView}
       />
 
       <main className="flex flex-1 flex-col ml-[280px] bg-surface-cream">
