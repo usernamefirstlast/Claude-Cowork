@@ -5,12 +5,12 @@ const WHATSAPP_API_BASE = 'https://graph.facebook.com/v18.0';
 export class WhatsAppClient {
   private phoneNumberId: string;
   private accessToken: string;
-  private whisperApiKey?: string;
+  private openaiApiKey?: string;
 
-  constructor(phoneNumberId: string, accessToken: string, whisperApiKey?: string) {
+  constructor(phoneNumberId: string, accessToken: string, openaiApiKey?: string) {
     this.phoneNumberId = phoneNumberId;
     this.accessToken = accessToken;
-    this.whisperApiKey = whisperApiKey;
+    this.openaiApiKey = openaiApiKey;
   }
 
   // ─── Sending messages ────────────────────────────────────────────────────
@@ -93,7 +93,7 @@ export class WhatsAppClient {
     const url = await this.getMediaUrl(mediaId);
     if (!url) return '[Audio message — could not retrieve media]';
 
-    if (this.whisperApiKey) {
+    if (this.openaiApiKey) {
       return this.transcribeWithWhisper(url, mimeType);
     }
 
@@ -113,7 +113,7 @@ export class WhatsAppClient {
     try {
       const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${this.whisperApiKey}` },
+        headers: { Authorization: `Bearer ${this.openaiApiKey}` },
         body: formData,
       });
       if (!res.ok) return '[Audio message — transcription failed]';
@@ -230,9 +230,9 @@ export class WhatsAppClient {
     }
   }
 
-  updateCredentials(phoneNumberId: string, accessToken: string, whisperApiKey?: string): void {
+  updateCredentials(phoneNumberId: string, accessToken: string, openaiApiKey?: string): void {
     this.phoneNumberId = phoneNumberId;
     this.accessToken = accessToken;
-    this.whisperApiKey = whisperApiKey;
+    this.openaiApiKey = openaiApiKey;
   }
 }

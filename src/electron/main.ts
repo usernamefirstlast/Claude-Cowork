@@ -182,13 +182,27 @@ app.on("ready", () => {
         return getBot().getConversation(customerId);
     });
 
-    ipcMainHandle("bot:add-document", (_: any, doc: { title: string; source: string; content: string }) => {
+    ipcMainHandle("bot:add-document", async (_: any, doc: { title: string; source: string; content: string }) => {
         try {
-            const document = getBot().addDocument(doc);
+            const document = await getBot().addDocument(doc);
             return { success: true, document };
         } catch (error) {
             return { success: false, error: error instanceof Error ? error.message : String(error) };
         }
+    });
+
+    ipcMainHandle("bot:add-pdf", async (_: any, filePath: string, title?: string) => {
+        return getBot().addPdfDocument(filePath, title);
+    });
+
+    ipcMain.handle("bot:pick-and-add-pdf", async () => {
+        const result = await dialog.showOpenDialog({
+            title: "Select a PDF to add to the knowledge base",
+            filters: [{ name: "PDF Files", extensions: ["pdf"] }],
+            properties: ["openFile"],
+        });
+        if (result.canceled || result.filePaths.length === 0) return { success: false, cancelled: true };
+        return getBot().addPdfDocument(result.filePaths[0]);
     });
 
     ipcMainHandle("bot:list-documents", () => {
@@ -207,4 +221,28 @@ app.on("ready", () => {
     ipcMainHandle("bot:test-message", async (_: any, message: string, customerId?: string) => {
         return getBot().testMessage(message, customerId);
     });
+
+    // ── Media assets ──────────────────────────────────────────────────────────
+
+    ipcMain.handle("bot:add-media", (_: any, asset: any) => {
+        try {
+            const a = getBot().addMediaAsset(asset);
+            return { success: true, asset: a };
+        } catch (error) {
+            return { success: false, error: error instanceof Error ? error.message : String(error) };
+        }
+    });
+
+    ipcMain.handle("bot:list-media", () => getBot().listMediaAssets());
+
+    ipcMain.handle("bot:delete-media", (_: any, id: string) => {
+        try { getBot().deleteMediaAsset(id); return { success: true }; }
+        catch (e) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
+    });
+
+    // ── Google Drive ──────────────────────────────────────────────────────────
+
+    ipcMain.handle("bot:sync-drive", async () => getBot().syncGoogleDrive());
+
+    ipcMain.handle("bot:list-drive-seen", () => getBot().listDriveSeen());
 })

@@ -50,6 +50,10 @@ electron.contextBridge.exposeInMainWorld("electron", {
         ipcInvoke("bot:get-conversation", customerId),
     botAddDocument: (doc: any) =>
         ipcInvoke("bot:add-document", doc),
+    botAddPdf: (filePath: string, title?: string) =>
+        ipcInvoke("bot:add-pdf", filePath, title),
+    botPickAndAddPdf: () =>
+        ipcInvoke("bot:pick-and-add-pdf" as any),
     botListDocuments: () =>
         ipcInvoke("bot:list-documents"),
     botDeleteDocument: (id: string) =>
@@ -63,6 +67,18 @@ electron.contextBridge.exposeInMainWorld("electron", {
         electron.ipcRenderer.on("bot-event", cb);
         return () => electron.ipcRenderer.off("bot-event", cb);
     },
+    // Media assets
+    botAddMedia: (asset: any) =>
+        ipcInvoke("bot:add-media" as any, asset),
+    botListMedia: () =>
+        ipcInvoke("bot:list-media" as any),
+    botDeleteMedia: (id: string) =>
+        ipcInvoke("bot:delete-media" as any, id),
+    // Google Drive
+    botSyncDrive: () =>
+        ipcInvoke("bot:sync-drive" as any),
+    botListDriveSeen: () =>
+        ipcInvoke("bot:list-drive-seen" as any),
 } satisfies Window['electron'])
 
 function ipcInvoke<Key extends keyof EventPayloadMapping>(key: Key, ...args: any[]): Promise<EventPayloadMapping[Key]> {

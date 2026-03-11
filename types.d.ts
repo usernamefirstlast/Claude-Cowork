@@ -22,16 +22,28 @@ type BotConfig = {
     anthropicApiKey: string;
     maxMemoryTurns: number;
     webhookPort: number;
+    openaiApiKey?: string;
+    /** @deprecated use openaiApiKey */
     whisperApiKey?: string;
+    googleDrive?: {
+        enabled: boolean;
+        folderId: string;
+        serviceAccountJson: string;
+        syncIntervalMinutes: number;
+        lastSyncedAt?: number;
+    };
 };
 
 type BotStats = {
     messagesProcessed: number;
     activeConversations: number;
     documentsInKB: number;
+    mediaAssets: number;
     status: "stopped" | "starting" | "running" | "error";
     lastError?: string;
     startedAt?: number;
+    embeddingsEnabled: boolean;
+    googleDriveEnabled: boolean;
 };
 
 type BotConversationSummary = {
@@ -63,6 +75,22 @@ type KBDocument = {
     addedAt: number;
 };
 
+type MediaAsset = {
+    id: string;
+    name: string;
+    type: "image" | "video" | "document";
+    url: string;
+    description: string;
+    tags: string[];
+    addedAt: number;
+};
+
+type DriveSeenFile = {
+    fileId: string;
+    name: string;
+    processedAt: number;
+};
+
 type EventPayloadMapping = {
     statistics: Statistics;
     getStaticData: StaticData;
@@ -80,9 +108,17 @@ type EventPayloadMapping = {
     "bot:list-conversations": BotConversationSummary[];
     "bot:get-conversation": BotConversation;
     "bot:add-document": { success: boolean; document?: KBDocument; error?: string };
+    "bot:add-pdf": { success: boolean; document?: KBDocument; error?: string };
     "bot:list-documents": KBDocument[];
     "bot:delete-document": { success: boolean };
-    "bot:test-message": { success: boolean; response?: string; format?: string; error?: string };
+    "bot:test-message": { success: boolean; response?: string; format?: string; mediaUrl?: string; error?: string };
+    // Media assets
+    "bot:add-media": { success: boolean; asset?: MediaAsset; error?: string };
+    "bot:list-media": MediaAsset[];
+    "bot:delete-media": { success: boolean };
+    // Google Drive
+    "bot:sync-drive": { processed: number; errors: string[] };
+    "bot:list-drive-seen": DriveSeenFile[];
 }
 
 interface Window {
@@ -106,9 +142,18 @@ interface Window {
         botListConversations: () => Promise<BotConversationSummary[]>;
         botGetConversation: (customerId: string) => Promise<BotConversation>;
         botAddDocument: (doc: { title: string; source: string; content: string }) => Promise<{ success: boolean; document?: KBDocument; error?: string }>;
+        botAddPdf: (filePath: string, title?: string) => Promise<{ success: boolean; document?: KBDocument; error?: string }>;
+        botPickAndAddPdf: () => Promise<{ success: boolean; document?: KBDocument; error?: string; cancelled?: boolean }>;
         botListDocuments: () => Promise<KBDocument[]>;
         botDeleteDocument: (id: string) => Promise<{ success: boolean }>;
-        botTestMessage: (message: string, customerId?: string) => Promise<{ success: boolean; response?: string; format?: string; error?: string }>;
+        botTestMessage: (message: string, customerId?: string) => Promise<{ success: boolean; response?: string; format?: string; mediaUrl?: string; error?: string }>;
         onBotEvent: (callback: (event: any) => void) => UnsubscribeFunction;
+        // Media assets
+        botAddMedia: (asset: Omit<MediaAsset, "id" | "addedAt">) => Promise<{ success: boolean; asset?: MediaAsset; error?: string }>;
+        botListMedia: () => Promise<MediaAsset[]>;
+        botDeleteMedia: (id: string) => Promise<{ success: boolean }>;
+        // Google Drive
+        botSyncDrive: () => Promise<{ processed: number; errors: string[] }>;
+        botListDriveSeen: () => Promise<DriveSeenFile[]>;
     }
 }
