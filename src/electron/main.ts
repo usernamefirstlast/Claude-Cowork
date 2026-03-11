@@ -8,10 +8,19 @@ import { generateSessionTitle } from "./libs/util.js";
 import { saveApiConfig } from "./libs/config-store.js";
 import { getCurrentApiConfig } from "./libs/claude-settings.js";
 import type { ClientEvent } from "./types.js";
+import { WhatsAppBot } from "./libs/whatsapp-agent/index.js";
 import "./libs/claude-settings.js";
 
 let cleanupComplete = false;
 let mainWindow: BrowserWindow | null = null;
+let whatsappBot: WhatsAppBot | null = null;
+
+function broadcastBotEvent(event: unknown) {
+    const payload = JSON.stringify(event);
+    for (const win of BrowserWindow.getAllWindows()) {
+        win.webContents.send("bot-event", payload);
+    }
+}
 
 function killViteDevServer(): void {
     if (!isDev()) return;
@@ -33,6 +42,10 @@ function cleanup(): void {
     globalShortcut.unregisterAll();
     stopPolling();
     cleanupAllSessions();
+    if (whatsappBot) {
+        whatsappBot.destroy().catch(() => {});
+        whatsappBot = null;
+    }
     killViteDevServer();
 }
 
@@ -123,10 +136,113 @@ app.on("ready", () => {
             saveApiConfig(config);
             return { success: true };
         } catch (error) {
-            return { 
-                success: false, 
-                error: error instanceof Error ? error.message : String(error) 
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : String(error)
             };
         }
     });
+
+    // ── WhatsApp Bot IPC handlers ──────────────────────────────────────────
+
+    function getBot(): WhatsAppBot {
+        if (!whatsappBot) {
+            whatsappBot = new WhatsAppBot();
+            whatsappBot.onEvent(broadcastBotEvent);
+        }
+        return whatsappBot;
+    }
+
+    ipcMainHandle("bot:start", async () => {
+        return getBot().start();
+    });
+
+    ipcMainHandle("bot:stop", async () => {
+        await getBot().stop();
+        return { success: true };
+    });
+
+    ipcMainHandle("bot:get-config", () => {
+        return getBot().getConfig();
+    });
+
+    ipcMainHandle("bot:save-config", (_: any, config: any) => {
+        return getBot().saveConfig(config);
+    });
+
+    ipcMainHandle("bot:get-stats", () => {
+        return getBot().getStats();
+    });
+
+    ipcMainHandle("bot:list-conversations", () => {
+        return getBot().listConversations();
+    });
+
+    ipcMainHandle("bot:get-conversation", (_: any, customerId: string) => {
+        return getBot().getConversation(customerId);
+    });
+
+    ipcMainHandle("bot:add-document", async (_: any, doc: { title: string; source: string; content: string }) => {
+        try {
+            const document = await getBot().addDocument(doc);
+            return { success: true, document };
+        } catch (error) {
+            return { success: false, error: error instanceof Error ? error.message : String(error) };
+        }
+    });
+
+    ipcMainHandle("bot:add-pdf", async (_: any, filePath: string, title?: string) => {
+        return getBot().addPdfDocument(filePath, title);
+    });
+
+    ipcMain.handle("bot:pick-and-add-pdf", async () => {
+        const result = await dialog.showOpenDialog({
+            title: "Select a PDF to add to the knowledge base",
+            filters: [{ name: "PDF Files", extensions: ["pdf"] }],
+            properties: ["openFile"],
+        });
+        if (result.canceled || result.filePaths.length === 0) return { success: false, cancelled: true };
+        return getBot().addPdfDocument(result.filePaths[0]);
+    });
+
+    ipcMainHandle("bot:list-documents", () => {
+        return getBot().listDocuments();
+    });
+
+    ipcMainHandle("bot:delete-document", (_: any, id: string) => {
+        try {
+            getBot().deleteDocument(id);
+            return { success: true };
+        } catch (error) {
+            return { success: false, error: error instanceof Error ? error.message : String(error) };
+        }
+    });
+
+    ipcMainHandle("bot:test-message", async (_: any, message: string, customerId?: string) => {
+        return getBot().testMessage(message, customerId);
+    });
+
+    // ── Media assets ──────────────────────────────────────────────────────────
+
+    ipcMain.handle("bot:add-media", (_: any, asset: any) => {
+        try {
+            const a = getBot().addMediaAsset(asset);
+            return { success: true, asset: a };
+        } catch (error) {
+            return { success: false, error: error instanceof Error ? error.message : String(error) };
+        }
+    });
+
+    ipcMain.handle("bot:list-media", () => getBot().listMediaAssets());
+
+    ipcMain.handle("bot:delete-media", (_: any, id: string) => {
+        try { getBot().deleteMediaAsset(id); return { success: true }; }
+        catch (e) { return { success: false, error: e instanceof Error ? e.message : String(e) }; }
+    });
+
+    // ── Google Drive ──────────────────────────────────────────────────────────
+
+    ipcMain.handle("bot:sync-drive", async () => getBot().syncGoogleDrive());
+
+    ipcMain.handle("bot:list-drive-seen", () => getBot().listDriveSeen());
 })

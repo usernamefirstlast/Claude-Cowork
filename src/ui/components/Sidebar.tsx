@@ -7,11 +7,15 @@ interface SidebarProps {
   connected: boolean;
   onNewSession: () => void;
   onDeleteSession: (sessionId: string) => void;
+  activeView?: "agent" | "whatsapp";
+  onViewChange?: (view: "agent" | "whatsapp") => void;
 }
 
 export function Sidebar({
   onNewSession,
-  onDeleteSession
+  onDeleteSession,
+  activeView = "agent",
+  onViewChange,
 }: SidebarProps) {
   const sessions = useAppStore((state) => state.sessions);
   const activeSessionId = useAppStore((state) => state.activeSessionId);
@@ -73,6 +77,23 @@ export function Sidebar({
         className="absolute top-0 left-0 right-0 h-12"
         style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
       />
+      {/* View switcher */}
+      <div className="flex rounded-xl border border-ink-900/10 bg-surface p-1 gap-1">
+        <button
+          onClick={() => onViewChange?.("agent")}
+          className={`flex-1 rounded-lg py-1.5 text-xs font-medium transition-colors ${activeView === "agent" ? "bg-accent text-white" : "text-ink-600 hover:text-ink-800"}`}
+        >
+          Agent
+        </button>
+        <button
+          onClick={() => onViewChange?.("whatsapp")}
+          className={`flex-1 rounded-lg py-1.5 text-xs font-medium transition-colors ${activeView === "whatsapp" ? "bg-green-600 text-white" : "text-ink-600 hover:text-ink-800"}`}
+        >
+          💬 WhatsApp
+        </button>
+      </div>
+
+      {activeView === "agent" && (
       <div className="flex gap-2">
         <button
           className="flex-1 rounded-xl border border-ink-900/10 bg-surface px-4 py-2.5 text-sm font-medium text-ink-700 hover:bg-surface-tertiary hover:border-ink-900/20 transition-colors"
@@ -91,7 +112,14 @@ export function Sidebar({
           </svg>
         </button>
       </div>
-      <div className="flex flex-col gap-2 overflow-y-auto">
+      )}
+      {activeView === "whatsapp" && (
+        <div className="rounded-xl border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-700">
+          Configure and manage your WhatsApp AI bot in the main panel →
+        </div>
+      )}
+
+      {activeView === "agent" && <div className="flex flex-col gap-2 overflow-y-auto">
         {sessionList.length === 0 && (
           <div className="rounded-xl border border-ink-900/5 bg-surface px-4 py-5 text-center text-xs text-muted">
             No sessions yet. Start by sending a prompt.
@@ -145,7 +173,7 @@ export function Sidebar({
             </div>
           </div>
         ))}
-      </div>
+      </div>}
       <Dialog.Root open={!!resumeSessionId} onOpenChange={(open) => !open && setResumeSessionId(null)}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 bg-ink-900/40 backdrop-blur-sm" />
